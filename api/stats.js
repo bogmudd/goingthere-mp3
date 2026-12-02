@@ -6,14 +6,16 @@ const PASS = process.env.STATS_PASSWORD || '';
 
 async function allEvents() {
   const rows = [];
-  for (let from = 0; from < 100000; from += 1000) {
-    const r = await fetch(`${URL_}/rest/v1/events?select=type,label,device,country,created_at&order=created_at.asc`, {
-      headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, Range: `${from}-${from + 999}`, 'Range-Unit': 'items' }
+  let last = '1970-01-01T00:00:00Z';
+  for (let i = 0; i < 50; i++) {
+    const r = await fetch(`${URL_}/rest/v1/events?select=type,label,device,country,created_at&order=created_at.asc&limit=1000&created_at=gt.${encodeURIComponent(last)}`, {
+      headers: { apikey: KEY, Authorization: `Bearer ${KEY}` }
     });
     if (!r.ok) throw new Error(`select ${r.status}: ${await r.text()}`);
     const part = await r.json();
     rows.push(...part);
     if (part.length < 1000) break;
+    last = part[part.length - 1].created_at;
   }
   return rows;
 }
@@ -46,6 +48,6 @@ module.exports = async function handler(req, res) {
     });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ error: 'Stats unavailable' });
+    res.status(500).json({ error: 'Stats unavailable: ' + e.message });
   }
 };
