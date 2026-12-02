@@ -23,23 +23,6 @@ body{font:500 15px/1.35 system-ui,sans-serif;-webkit-font-smoothing:antialiased;
 .grain{position:fixed;inset:-40px;pointer-events:none;z-index:2;background:url(grain.png) 0 0/180px 180px;mix-blend-mode:multiply;opacity:.08}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);z-index:1}
-/* world top 10, beside the player (right on wide screens, above it on phones) */
-#board{position:fixed;z-index:3;top:50%;left:0;transform:translateY(-50%);font:10px/1.5 "Press Start 2P",ui-monospace,monospace;color:#141414;
-  opacity:0;transition:opacity .4s;pointer-events:none;width:max-content}
-#board.on{opacity:1}
-#board h2{font:inherit;font-size:12px;margin:0 0 16px}
-#board ol{list-style:none;margin:0;padding:0;display:grid;row-gap:9px}
-#board li{display:grid;grid-template-columns:3.2em 4.2em 5ch;white-space:nowrap}
-#board li span:last-child{text-align:right}
-#board li.empty{color:#b9b6b0}
-#board li.me{color:#2c5cff;animation:blink 1s steps(2,jump-none) infinite}
-#board p{margin:14px 0 0;font-size:8px;color:#8a8780}
-#board.top{top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:8px}
-#board.top h2{font-size:9px;margin-bottom:10px;text-align:center}
-#board.top ol{grid-template-columns:auto auto;grid-auto-flow:column;grid-template-rows:repeat(5,auto);column-gap:22px;row-gap:6px}
-#board.top p{text-align:center;margin-top:8px}
-@keyframes blink{50%{opacity:.25}}
-@media(prefers-reduced-motion:reduce){#board li.me{animation:none}}
 </style>
 </head>
 <body>
@@ -49,7 +32,6 @@ body{font:500 15px/1.35 system-ui,sans-serif;-webkit-font-smoothing:antialiased;
 <div class="grain" aria-hidden="true"></div>
 
 
-<aside id="board" aria-label="Top 10 high scores"><h2>Top 10</h2><ol id="boardList"></ol><p id="boardNote"></p></aside>
 <div class="sr" aria-live="polite" id="live"></div>
 
 <script type="importmap">
@@ -278,7 +260,10 @@ function drawGame(st,now){
   if(birdImg.complete)g.drawImage(birdImg,-GW/2,-20,GW,40);g.restore();
   header(`Score ${st.score}   Best ${best}`,true);
   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';
-  if(st.state==='ready'){g.font=F(24,700);g.fillText('Going There',SW/2,110);g.font=F(18);g.fillText('►II to flap',SW/2,290);g.fillText('◄◄ to quit',SW/2,316)}
+  if(st.state==='ready'){g.font=F(24,700);g.fillText('Going There',SW/2,110);g.font=F(18);g.fillText('►II to flap',SW/2,290);g.fillText('◄◄ to quit',SW/2,316);
+    if(boardOk){g.textAlign='left';g.font=F(15,700);g.fillStyle='#ffd84a';g.fillText('TOP 3',130,146);g.font=F(18,700);g.fillStyle='#fff';
+      for(let i=0;i<3;i++){const r=board[i];g.fillText(`${i+1}. ${r?r.initials:'---'}`,130,176+i*28);g.textAlign='right';g.fillText(r?String(r.score):'-',262,176+i*28);g.textAlign='left'}
+      g.textAlign='center'}}
   if(st.state==='over'){rrect(40,130,SW-80,120,10);g.fillStyle='#1f3ee8';g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
     g.fillStyle='#fff';g.font=F(26,700);g.fillText('Game Over',SW/2,165);g.font=F(19);g.fillText(`Score ${st.score}  ·  Best ${best}`,SW/2,200);
     g.font=F(16);g.fillText('►II to try again',SW/2,228);
@@ -289,17 +274,7 @@ function drawGame(st,now){
 /* ------------ world top 10 (Supabase, through /api/scores on Vercel) ------------ */
 const CH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 let board=[],boardOk=false,boardTried=false,myId=null;
-const boardEl=document.getElementById('board'),boardList=document.getElementById('boardList'),boardNote=document.getElementById('boardNote');
-function renderBoard(){
-  boardList.replaceChildren(...Array.from({length:10},(_,i)=>{
-    const r=board[i],li=document.createElement('li');
-    if(!r)li.className='empty';else if(r.id===myId)li.className='me';
-    for(const t of[`${i+1}.`,r?String(r.initials):'---',r?String(r.score):'-']){const sp=document.createElement('span');sp.textContent=t;li.append(sp)}
-    return li;
-  }));
-  boardNote.textContent=boardTried&&!boardOk?'Leaderboard offline':'';
-  boardEl.classList.add('on');
-}
+function renderBoard(){}
 async function loadBoard(){
   try{const r=await fetch('/api/scores',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();board=Array.isArray(j.top)?j.top:[];boardOk=true}
   catch(e){boardOk=false}
@@ -371,7 +346,7 @@ async function press(z){
   if(st.v==='home'){
     if(z==='l')st.sel=(st.sel+8)%9;if(z==='r')st.sel=(st.sel+1)%9;
     if(z==='u'&&st.sel>2)st.sel-=3;if(z==='d'&&st.sel<6)st.sel+=3;
-    if(z==='c'){const it=HOME[st.sel];if(it.id==='game'){stack.push(newGame());pause();gameMusic(true)}else if(it.id)stack.push({v:'list',id:it.id,sel:0});else toast(it.empty)}
+    if(z==='c'){const it=HOME[st.sel];if(it.id==='game'){stack.push(newGame());pause();gameMusic(true);loadBoard()}else if(it.id)stack.push({v:'list',id:it.id,sel:0});else toast(it.empty)}
   }else if(st.v==='list'){
     const n=LISTS[st.id].items.length;
     if(z==='u')st.sel=(st.sel+n-1)%n;if(z==='d')st.sel=(st.sel+1)%n;if(z==='l')stack.pop();
@@ -578,19 +553,8 @@ function fit(){
   const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;
   const tf=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
   let z=Math.max((H/2)/tf/(w<600?.7:.72),(W/2)/(tf*cam.aspect)/.62),lift=0;
-  // where does the player's right edge land on screen? is there room for the board beside it?
-  const edgePx=d=>w/2+(W/2)/(d*tf*cam.aspect)*(w/2);
-  const bw=boardEl.offsetWidth||210,side=w-edgePx(z)>=bw+64;
-  boardEl.classList.toggle('top',!side);
-  if(side){boardEl.style.left=Math.round(Math.min(edgePx(z)+48,w-bw-16))+'px'}
-  else{ // phones: board on top, player a bit smaller and lower
-    boardEl.style.left='';
-    z=Math.max((H/2)/tf/.6,(W/2)/(tf*cam.aspect)/.56);
-    const bh=(boardEl.offsetHeight||110)+24;lift=(bh/2)*(2*z*tf/h);
-  }
   cam.position.set(0,lift,z+FZ);cam.lookAt(0,lift,0);cam.updateProjectionMatrix();
 }
-renderBoard();
 addEventListener('resize',fit);fit();
 if(document.fonts)document.fonts.ready.then(fit);
 
