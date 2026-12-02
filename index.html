@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Going There - Player</title>
 <meta name="description" content="Bogmudd - Going There. Album listening party, Sat. 19 December, 18h-22h, kolo community space, Paris 20e.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <style>
 /* VOICE: cheap, lovable, slightly broken: a 12€ MP3 player found in a drawer
    IDEA: the party info lives on the player; you only get it by clicking the wheel
@@ -20,6 +23,23 @@ body{font:500 15px/1.35 system-ui,sans-serif;-webkit-font-smoothing:antialiased;
 .grain{position:fixed;inset:-40px;pointer-events:none;z-index:2;background:url(grain.png) 0 0/180px 180px;mix-blend-mode:multiply;opacity:.08}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mute);z-index:1}
+/* world top 10, beside the player (right on wide screens, above it on phones) */
+#board{position:fixed;z-index:3;top:50%;left:0;transform:translateY(-50%);font:10px/1.5 "Press Start 2P",ui-monospace,monospace;color:#141414;
+  opacity:0;transition:opacity .4s;pointer-events:none;width:max-content}
+#board.on{opacity:1}
+#board h2{font:inherit;font-size:12px;margin:0 0 16px}
+#board ol{list-style:none;margin:0;padding:0;display:grid;row-gap:9px}
+#board li{display:grid;grid-template-columns:3.2em 4.2em 5ch;white-space:nowrap}
+#board li span:last-child{text-align:right}
+#board li.empty{color:#b9b6b0}
+#board li.me{color:#2c5cff;animation:blink 1s steps(2,jump-none) infinite}
+#board p{margin:14px 0 0;font-size:8px;color:#8a8780}
+#board.top{top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);font-size:8px}
+#board.top h2{font-size:9px;margin-bottom:10px;text-align:center}
+#board.top ol{grid-template-columns:auto auto;grid-auto-flow:column;grid-template-rows:repeat(5,auto);column-gap:22px;row-gap:6px}
+#board.top p{text-align:center;margin-top:8px}
+@keyframes blink{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){#board li.me{animation:none}}
 </style>
 </head>
 <body>
@@ -29,6 +49,7 @@ body{font:500 15px/1.35 system-ui,sans-serif;-webkit-font-smoothing:antialiased;
 <div class="grain" aria-hidden="true"></div>
 
 
+<aside id="board" aria-label="Top 10 high scores"><h2>Top 10</h2><ol id="boardList"></ol><p id="boardNote"></p></aside>
 <div class="sr" aria-live="polite" id="live"></div>
 
 <script type="importmap">
@@ -221,11 +242,13 @@ function newGame(){return{v:'game',state:'ready',y:180,vy:0,pipes:[],score:0,las
 function gameInput(st){
   const now=performance.now();
   if(st.state==='over'){if(now-st.overAt>450){Object.assign(st,newGame());gameMusic(true)}return}
+  if(st.state==='ready')st.startAt=now;
   st.state='run';st.vy=FLAP;
 }
 function stepGame(st,now){
   const dt=Math.min(.033,st.last?(now-st.last)/1000:0);st.last=now;
   if(st.state==='ready'){st.y=180+Math.sin(now/260)*6;return}
+  if(st.state==='entry'||st.state==='sending')return; // frozen while initials are entered
   if(st.state==='over'){if(st.y<SH-20){st.vy+=GRAV*dt;st.y=Math.min(SH-20,st.y+st.vy*dt)}return}
   st.vy+=GRAV*dt;st.y+=st.vy*dt;st.dist+=SPD*dt;
   for(const p of st.pipes)p.x-=SPD*dt;
@@ -238,10 +261,13 @@ function stepGame(st,now){
     if(r.r>p.x&&r.l<p.x+PW&&(r.t<p.gy||r.b>p.gy+GAP))dead=true;
   }
   if(dead){st.state='over';st.overAt=now;st.vy=Math.min(st.vy,0);gameMusic(false);
-    if(st.score>best){best=st.score;try{localStorage.setItem('gt-best',best)}catch(e){}}say()}
+    if(st.score>best){best=st.score;try{localStorage.setItem('gt-best',best)}catch(e){}}
+    if(qualifies(st.score)){st.state='entry';st.ini=[0,0,0];st.slot=0;st.ms=now-(st.startAt||now)}
+    say()}
 }
 function drawGame(st,now){
   stepGame(st,now);
+  if(st.state==='entry'||st.state==='sending'){drawEntry(st,now);return}
   blueBg();
   // drifting pixel clouds, like the trail behind the bird on the cover
   g.fillStyle='rgba(160,215,255,.35)';
@@ -255,7 +281,65 @@ function drawGame(st,now){
   if(st.state==='ready'){g.font=F(24,700);g.fillText('Going There',SW/2,110);g.font=F(18);g.fillText('►II to flap',SW/2,290);g.fillText('◄◄ to quit',SW/2,316)}
   if(st.state==='over'){rrect(40,130,SW-80,120,10);g.fillStyle='#1f3ee8';g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
     g.fillStyle='#fff';g.font=F(26,700);g.fillText('Game Over',SW/2,165);g.font=F(19);g.fillText(`Score ${st.score}  ·  Best ${best}`,SW/2,200);
-    g.font=F(16);g.fillText('►II to try again',SW/2,228)}
+    g.font=F(16);g.fillText('►II to try again',SW/2,228);
+    if(st.msg){g.font=F(17,700);g.fillText(st.msg,SW/2,276)}}
+  g.textAlign='left';
+}
+
+/* ------------ world top 10 (Supabase, through /api/scores on Vercel) ------------ */
+const CH='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+let board=[],boardOk=false,boardTried=false,myId=null;
+const boardEl=document.getElementById('board'),boardList=document.getElementById('boardList'),boardNote=document.getElementById('boardNote');
+function renderBoard(){
+  boardList.replaceChildren(...Array.from({length:10},(_,i)=>{
+    const r=board[i],li=document.createElement('li');
+    if(!r)li.className='empty';else if(r.id===myId)li.className='me';
+    for(const t of[`${i+1}.`,r?String(r.initials):'---',r?String(r.score):'-']){const sp=document.createElement('span');sp.textContent=t;li.append(sp)}
+    return li;
+  }));
+  boardNote.textContent=boardTried&&!boardOk?'Leaderboard offline':'';
+  boardEl.classList.add('on');
+}
+async function loadBoard(){
+  try{const r=await fetch('/api/scores',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();board=Array.isArray(j.top)?j.top:[];boardOk=true}
+  catch(e){boardOk=false}
+  boardTried=true;renderBoard();
+}
+function qualifies(score){return boardOk&&score>0&&(board.length<10||score>board[board.length-1].score)}
+function entryInput(st,z){
+  if(st.state==='sending')return;
+  if(z==='l')st.slot=Math.max(0,st.slot-1);
+  if(z==='r')st.slot=Math.min(3,st.slot+1);
+  if((z==='u'||z==='d')&&st.slot<3)st.ini[st.slot]=(st.ini[st.slot]+(z==='d'?1:CH.length-1))%CH.length; // VOL scrolls down A..Z then 0..9
+  if(z==='c'){if(st.slot<3)st.slot++;else submitScore(st)}
+}
+async function submitScore(st){
+  st.state='sending';say();
+  const initials=st.ini.map(i=>CH[i]).join('');
+  try{
+    const r=await fetch('/api/scores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initials,score:st.score,ms:Math.round(st.ms)})});
+    const j=await r.json();if(!r.ok)throw 0;
+    board=j.top;myId=j.id;boardOk=true;renderBoard();
+    st.msg=j.rank?`Saved · #${j.rank} in the world`:'Saved';
+  }catch(e){st.msg='Could not save'}
+  st.state='over';st.overAt=performance.now();dirty=true;say();
+}
+function drawEntry(st,now){
+  blueBg();header('NEW HIGH SCORE',true);
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';
+  g.font=F(46,700);g.fillText(String(st.score),SW/2,92);
+  g.font=F(16);g.fillText('Enter your initials',SW/2,134);
+  const bw=64,bh=78,gap=14,x0=(SW-(3*bw+2*gap))/2,y0=162,blink=(now/350|0)%2;
+  for(let i=0;i<3;i++){
+    const x=x0+i*(bw+gap),on=st.slot===i;
+    rrect(x,y0,bw,bh,8);g.fillStyle=on?'rgba(150,205,255,.85)':'rgba(255,255,255,.12)';g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
+    g.fillStyle='#fff';g.font=F(46,700);g.fillText(CH[st.ini[i]],x+bw/2,y0+bh/2+2);
+    if(on&&(blink||st.state==='sending')){g.beginPath();g.moveTo(x+bw/2-8,y0-6);g.lineTo(x+bw/2+8,y0-6);g.lineTo(x+bw/2,y0-15);g.fill();
+      g.beginPath();g.moveTo(x+bw/2-8,y0+bh+6);g.lineTo(x+bw/2+8,y0+bh+6);g.lineTo(x+bw/2,y0+bh+15);g.fill()}
+  }
+  const on=st.slot===3;rrect(90,280,140,42,8);g.fillStyle=on?'rgba(150,205,255,.85)':'rgba(255,255,255,.12)';g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();
+  g.fillStyle='#fff';g.font=F(20,700);g.fillText(st.state==='sending'?'SAVING…':'ENTER',SW/2,302);
+  g.font=F(13);g.fillStyle='rgba(255,255,255,.8)';g.fillText('M / VOL letter · ◄◄ ►► move · ►II next',SW/2,356);
   g.textAlign='left';
 }
 
@@ -268,7 +352,8 @@ function say(){
   if(st.v==='home')s=(HOME[st.sel].id==='party'?'Listening Party':HOME[st.sel].label);
   else if(st.v==='list')s=LISTS[st.id].items[st.sel].label;
   else if(st.v==='page')s=PAGES[st.id].title+'. '+PAGES[st.id].body.replace(/\n+/g,'. ');
-  else if(st.v==='game')s=st.state==='over'?`Game over. Score ${st.score}. Press play to try again.`:st.state==='ready'?'Game. Press play to flap.':'';
+  else if(st.v==='game'&&(st.state==='entry'||st.state==='sending'))s=st.state==='sending'?'Saving':`New high score ${st.score}. Initials ${st.ini.map(i=>CH[i]).join(' ')}. ${st.slot<3?'Letter '+(st.slot+1):'Enter'}`;
+  else if(st.v==='game')s=st.state==='over'?`Game over. Score ${st.score}. ${st.msg?st.msg+'. ':''}Press play to try again.`:st.state==='ready'?'Game. Press play to flap.':'';
   else s=`Count Dooku, ${playing?'playing':'paused'}, volume ${vol}`;
   if(popup)s=popup.text;live.textContent=s;
 }
@@ -295,7 +380,8 @@ async function press(z){
       else if(it.play){if(await loadSong()){stack.push({v:'play'});if(!playing)play()}else toast('No Music Detected')}
       else if(it.url)openUrl(it.url);else toast('Link Coming Soon')}
   }else if(st.v==='game'){
-    if(z==='l'){stack.pop();gameMusic(false)}else gameInput(st);
+    if(st.state==='entry'||st.state==='sending')entryInput(st,z);
+    else if(z==='l'){stack.pop();gameMusic(false)}else gameInput(st);
   }else if(st.v==='page'){
     const L=listOf(st.id).items,i=L.findIndex(x=>x.page===st.id),par=stack[stack.length-2];
     if(z==='l')stack.pop();
@@ -491,10 +577,22 @@ const wall=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.ShadowMateria
 function fit(){
   const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;
   const tf=Math.tan(THREE.MathUtils.degToRad(cam.fov/2));
-  const z=Math.max((H/2)/tf/(w<600?.7:.72),(W/2)/(tf*cam.aspect)/.62);
-  cam.position.set(0,0,z+FZ);cam.lookAt(0,0,0);cam.updateProjectionMatrix();
+  let z=Math.max((H/2)/tf/(w<600?.7:.72),(W/2)/(tf*cam.aspect)/.62),lift=0;
+  // where does the player's right edge land on screen? is there room for the board beside it?
+  const edgePx=d=>w/2+(W/2)/(d*tf*cam.aspect)*(w/2);
+  const bw=boardEl.offsetWidth||210,side=w-edgePx(z)>=bw+64;
+  boardEl.classList.toggle('top',!side);
+  if(side){boardEl.style.left=Math.round(Math.min(edgePx(z)+48,w-bw-16))+'px'}
+  else{ // phones: board on top, player a bit smaller and lower
+    boardEl.style.left='';
+    z=Math.max((H/2)/tf/.6,(W/2)/(tf*cam.aspect)/.56);
+    const bh=(boardEl.offsetHeight||110)+24;lift=(bh/2)*(2*z*tf/h);
+  }
+  cam.position.set(0,lift,z+FZ);cam.lookAt(0,lift,0);cam.updateProjectionMatrix();
 }
+renderBoard();
 addEventListener('resize',fit);fit();
+if(document.fonts)document.fonts.ready.then(fit);
 
 /* ------------ pressing the wheel ------------ */
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -550,6 +648,7 @@ R.compile(scene,cam); // compile shaders now, not on the first frames
 document.getElementById('load').remove();say();requestAnimationFrame(frame);
 // warm up sound and the song once the player is on screen
 setTimeout(()=>{initAudio().then(loadSong).then(loadGameSong).catch(()=>{})},700);
+loadBoard();setInterval(()=>{if(!document.hidden)loadBoard()},60000);
 for(const ev of['pointerdown','touchend','keydown'])addEventListener(ev,()=>{if(!live_())ensureCtx().catch(()=>{})},{capture:true});
 </script>
 </body>
