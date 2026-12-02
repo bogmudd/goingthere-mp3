@@ -1,0 +1,13 @@
+{
+  "name": "goingthere-mp3",
+  "version": "1.0.0",
+  "description": "An interactive 3D MP3 player for the Bogmudd Going There album listening party",
+  "private": true,
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "echo 'Static site - no build step required'"
+  },
+  "dependencies": {
+    "@vercel/analytics": "^1.1.1"
+  }
+}
