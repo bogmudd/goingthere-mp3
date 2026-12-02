@@ -339,7 +339,7 @@ function openUrl(u){pendingUrl=u}
 function flushUrl(){if(!pendingUrl)return;const u=pendingUrl;pendingUrl=null;let w=null;try{w=window.open(u,'_blank')}catch(e){}if(!w)location.href=u}
 async function press(z){
   click();
-  if(power===0){if(z==='c'){power=1;bootAt=performance.now()/1000;say();ensureCtx().then(bootTone).catch(()=>{})}return}
+  if(power===0){if(z==='c'){power=1;bootAt=performance.now()/1000;say();const b0=bootAt;setTimeout(()=>{if(power===1&&bootAt===b0){power=2;dirty=true;say()}},1000);ensureCtx().then(bootTone).catch(()=>{})}return}
   if(power===1){power=2;say();return} // a press during welcome skips straight to the menu
   if(power===3)return;
   popup=null;const st=top();
