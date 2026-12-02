@@ -333,26 +333,29 @@ function say(){
   if(popup)s=popup.text;live.textContent=s;
 }
 function toast(text){popup={text,until:performance.now()+1400};say()}
+// anonymous usage counts (no cookies, no IP stored) -> /api/track -> Supabase
+function track(type,label){try{const b=JSON.stringify({type,label:label||''});if(navigator.sendBeacon&&navigator.sendBeacon('/api/track',new Blob([b],{type:'application/json'})))return;fetch('/api/track',{method:'POST',headers:{'Content-Type':'application/json'},body:b,keepalive:true}).catch(()=>{})}catch(e){}}
+const linkName=u=>/dice\.fm/.test(u)?'dice':/google\.com\/maps/.test(u)?'maps':/spotify/.test(u)?'spotify':/bandcamp/.test(u)?'bandcamp':/soundcloud/.test(u)?'soundcloud':/apple/.test(u)?'apple music':u;
 // links open on the click (press + release), not the press: Safari only allows new tabs there
 let pendingUrl=null;
 function openUrl(u){pendingUrl=u}
-function flushUrl(){if(!pendingUrl)return;const u=pendingUrl;pendingUrl=null;let w=null;try{w=window.open(u,'_blank')}catch(e){}if(!w)location.href=u}
+function flushUrl(){if(!pendingUrl)return;const u=pendingUrl;pendingUrl=null;track('link',linkName(u));let w=null;try{w=window.open(u,'_blank')}catch(e){}if(!w)location.href=u}
 async function press(z){
   click();
-  if(power===0){if(z==='c'){power=1;bootAt=performance.now()/1000;say();const b0=bootAt;setTimeout(()=>{if(power===1&&bootAt===b0){power=2;dirty=true;say()}},1000);ensureCtx().then(bootTone).catch(()=>{})}return}
+  if(power===0){if(z==='c'){track('power','on');power=1;bootAt=performance.now()/1000;say();const b0=bootAt;setTimeout(()=>{if(power===1&&bootAt===b0){power=2;dirty=true;say()}},1000);ensureCtx().then(bootTone).catch(()=>{})}return}
   if(power===1){power=2;say();return} // a press during welcome skips straight to the menu
   if(power===3)return;
   popup=null;const st=top();
   if(st.v==='home'){
     if(z==='l')st.sel=(st.sel+8)%9;if(z==='r')st.sel=(st.sel+1)%9;
     if(z==='u'&&st.sel>2)st.sel-=3;if(z==='d'&&st.sel<6)st.sel+=3;
-    if(z==='c'){const it=HOME[st.sel];if(it.id==='game'){stack.push(newGame());pause();gameMusic(true);loadBoard()}else if(it.id)stack.push({v:'list',id:it.id,sel:0});else toast(it.empty)}
+    if(z==='c'){const it=HOME[st.sel];if(it.id==='game'){stack.push(newGame());pause();gameMusic(true);loadBoard();track('game','open')}else if(it.id)stack.push({v:'list',id:it.id,sel:0});else toast(it.empty)}
   }else if(st.v==='list'){
     const n=LISTS[st.id].items.length;
     if(z==='u')st.sel=(st.sel+n-1)%n;if(z==='d')st.sel=(st.sel+1)%n;if(z==='l')stack.pop();
     if(z==='c'||z==='r'){const it=LISTS[st.id].items[st.sel];
-      if(it.page)stack.push({v:'page',id:it.page});
-      else if(it.play){if(await loadSong()){stack.push({v:'play'});if(!playing)play()}else toast('No Music Detected')}
+      if(it.page){stack.push({v:'page',id:it.page});track('page',it.page)}
+      else if(it.play){if(await loadSong()){stack.push({v:'play'});if(!playing)play();track('listen','on device')}else toast('No Music Detected')}
       else if(it.url)openUrl(it.url);else toast('Link Coming Soon')}
   }else if(st.v==='game'){
     if(st.state==='entry'||st.state==='sending')entryInput(st,z);
@@ -612,6 +615,7 @@ R.compile(scene,cam); // compile shaders now, not on the first frames
 document.getElementById('load').remove();say();requestAnimationFrame(frame);
 // warm up sound and the song once the player is on screen
 setTimeout(()=>{initAudio().then(loadSong).then(loadGameSong).catch(()=>{})},700);
+try{if(!sessionStorage.getItem('gt-v')){sessionStorage.setItem('gt-v','1');track('visit','')}}catch(e){track('visit','')}
 loadBoard();setInterval(()=>{if(!document.hidden)loadBoard()},60000);
 for(const ev of['pointerdown','touchend','keydown'])addEventListener(ev,()=>{if(!live_())ensureCtx().catch(()=>{})},{capture:true});
 </script>

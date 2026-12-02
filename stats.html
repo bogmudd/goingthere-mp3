@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Going There · stats</title>
+<style>
+:root{--ink:#141414;--mute:#8a8780;--line:#e6e3dc;--blue:#2c5cff}
+*{box-sizing:border-box}body{margin:0;font:15px/1.4 system-ui,sans-serif;color:var(--ink);background:#fafaf7;padding:28px 18px 60px}
+main{max-width:860px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:28px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}.card b{display:block;font-size:30px;line-height:1.1}.card span{color:var(--mute);font-size:13px}
+h2{font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:26px 0 10px}
+.row{display:grid;grid-template-columns:130px 1fr 44px;gap:10px;align-items:center;margin:6px 0}.bar{height:12px;background:var(--blue);border-radius:6px;min-width:2px}.row i{font-style:normal;text-align:right}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:0 34px}
+form{display:flex;gap:8px;margin:60px auto;max-width:340px}input{flex:1;padding:11px;border:1px solid var(--line);border-radius:8px;font:inherit}button{padding:11px 16px;border:0;border-radius:8px;background:var(--ink);color:#fff;font:inherit;cursor:pointer}
+[hidden]{display:none!important}.err{color:#c0392b;text-align:center}
+svg{width:100%;height:150px;display:block;background:#fff;border:1px solid var(--line);border-radius:12px}
+</style></head><body><main>
+<h1>Going There · stats</h1><p class="sub" id="sub">Private page. Enter the password.</p>
+<form id="f"><input id="pw" type="password" placeholder="password" autocomplete="current-password"><button>Open</button></form>
+<p class="err" id="err"></p><div id="out" hidden></div>
+</main><script>
+const $=id=>document.getElementById(id);
+const NAMES={dice:'DICE (tickets)',maps:'Google Maps',spotify:'Spotify',bandcamp:'Bandcamp',soundcloud:'SoundCloud','apple music':'Apple Music',desc:'Description',time:'Time',loc:'Location',tix:'Tickets page',ack:'Acknowledgements'};
+function bars(obj,total){const e=Object.entries(obj).sort((a,b)=>b[1]-a[1]);if(!e.length)return'<p class="sub">Nothing yet</p>';const m=Math.max(...e.map(x=>x[1]));
+  return e.map(([k,v])=>`<div class="row"><span>${NAMES[k]||k}</span><div class="bar" style="width:${v/m*100}%"></div><i>${v}</i></div>`).join('')}
+function chart(perDay){const days=Object.keys(perDay).sort();if(!days.length)return'';const first=new Date(days[0]),last=new Date(days[days.length-1]);const all=[];
+  for(let d=new Date(first);d<=last;d.setDate(d.getDate()+1))all.push(d.toLocaleDateString('en-CA'));
+  const v=all.map(d=>(perDay[d]||{}).visit||0),m=Math.max(1,...v),w=800,h=150,bw=Math.max(2,w/all.length-3);
+  return`<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">`+v.map((n,i)=>{const bh=n/m*(h-30);return`<rect x="${i*(w/all.length)+1}" y="${h-bh-18}" width="${bw}" height="${bh}" fill="#2c5cff"><title>${all[i]}: ${n} visits</title></rect>`}).join('')+
+  `<text x="6" y="14" font-size="12" fill="#8a8780">visits per day (max ${m})</text><text x="6" y="${h-4}" font-size="11" fill="#8a8780">${all[0]}</text><text x="${w-6}" y="${h-4}" font-size="11" fill="#8a8780" text-anchor="end">${all[all.length-1]}</text></svg>`}
+async function load(key){
+  $('err').textContent='';
+  const r=await fetch('/api/stats?key='+encodeURIComponent(key),{cache:'no-store'});const j=await r.json().catch(()=>({}));
+  if(!r.ok){$('err').textContent=j.error||'Error';sessionStorage.removeItem('gt-k');return}
+  sessionStorage.setItem('gt-k',key);$('f').hidden=true;$('out').hidden=false;$('sub').textContent='Anonymous counts, newest data included. Times in Paris.';
+  const t=j.totals;
+  $('out').innerHTML=`<div class="grid">${[['Visits',t.visits],['Powered on',t.powerOns],['Songs played',t.listens],['Games opened',t.gamesOpened],['Link clicks',t.linkClicks]].map(([a,b])=>`<div class="card"><b>${b}</b><span>${a}</span></div>`).join('')}</div>
+  ${chart(j.perDay)}<div class="cols"><div><h2>Where people clicked out</h2>${bars(j.links)}</div><div><h2>Info pages opened</h2>${bars(j.pages)}</div>
+  <div><h2>Devices (visits)</h2>${bars(j.devices)}</div><div><h2>Countries (visits)</h2>${bars(j.countries)}</div></div>`}
+$('f').addEventListener('submit',e=>{e.preventDefault();load($('pw').value)});
+const k=sessionStorage.getItem('gt-k');if(k)load(k);
+</script></body></html>
