@@ -33,9 +33,39 @@ async function load(key){
   if(!r.ok){$('err').textContent=j.error||'Error';sessionStorage.removeItem('gt-k');return}
   sessionStorage.setItem('gt-k',key);$('f').hidden=true;$('out').hidden=false;$('sub').textContent='Anonymous counts, newest data included. Times in Paris.';
   const t=j.totals;
+  const scores = j.topScores;
+  if (scores.length > 0) {
+    $('topScores').innerHTML = `
+      &lt;table>
+        &lt;thead>
+          &lt;tr>
+            &lt;th>Rank&lt;/th>
+            &lt;th>Score&lt;/th>
+            &lt;th>Initials&lt;/th>
+          &lt;/tr>
+        &lt;/thead>
+        &lt;tbody>
+          ${scores.map((s, i) => `
+            &lt;tr>
+              &lt;td>${i + 1}&lt;/td>
+              &lt;td>${s.score}&lt;/td>
+              &lt;td>${s.initials}&lt;/td>
+            &lt;/tr>
+          `).join('')}
+        &lt;/tbody>
+      &lt;/table>
+    `;
+  } else {
+    $('topScores').textContent = 'No scores yet';
+  }
   $('out').innerHTML=`<div class="grid">${[['Visits',t.visits],['Powered on',t.powerOns],['Songs played',t.listens],['Games opened',t.gamesOpened],['Link clicks',t.linkClicks]].map(([a,b])=>`<div class="card"><b>${b}</b><span>${a}</span></div>`).join('')}</div>
   ${chart(j.perDay)}<div class="cols"><div><h2>Where people clicked out</h2>${bars(j.links)}</div><div><h2>Info pages opened</h2>${bars(j.pages)}</div>
-  <div><h2>Devices (visits)</h2>${bars(j.devices)}</div><div><h2>Countries (visits)</h2>${bars(j.countries)}</div></div>`}
+  <div><h2>Devices (visits)</h2>${bars(j.devices)}</div><div><h2>Countries (visits)</h2>${bars(j.countries)}</div>
+  <div class="section">
+    <h2>🏆 Top 20 High Scores</h2>
+    <div id="topScores">Loading...</div>
+  </div>
+</div>`}
 $('f').addEventListener('submit',e=>{e.preventDefault();load($('pw').value)});
 const k=sessionStorage.getItem('gt-k');if(k)load(k);
 </script></body></html>

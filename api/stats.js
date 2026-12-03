@@ -1,7 +1,9 @@
 // GET /api/stats?key=<STATS_PASSWORD>  -> aggregated usage numbers for the dashboard (stats.html).
 // Needs the env var STATS_PASSWORD (you choose it in Vercel) besides the Supabase ones.
+import { createClient } from '@supabase/supabase-js';
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const supabase = createClient(URL_, KEY);
 const PASS = process.env.STATS_PASSWORD || '';
 
 async function allEvents() {
@@ -21,6 +23,17 @@ async function allEvents() {
 }
 
 const day = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); // YYYY-MM-DD
+
+async function topScores() {
+  const { data, error } = await supabase
+    .from('scores')
+    .select('score, initials')
+    .order('score', { ascending: false })
+    .limit(20);
+
+  if (error) throw error;
+  return data;
+}
 
 module.exports = async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -44,7 +57,8 @@ module.exports = async function handler(req, res) {
       pages: count(r => r.type === 'page', r => r.label),
       devices: count(r => r.type === 'visit', r => r.device || '?'),
       countries: count(r => r.type === 'visit', r => r.country || '?'),
-      perDay
+      perDay,
+      topScores: await topScores()
     });
   } catch (e) {
     console.error(e);
