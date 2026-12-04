@@ -1,9 +1,7 @@
 // GET /api/stats?key=<STATS_PASSWORD>  -> aggregated usage numbers for the dashboard (stats.html).
 // Needs the env var STATS_PASSWORD (you choose it in Vercel) besides the Supabase ones.
-import { createClient } from '@supabase/supabase-js';
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-const supabase = createClient(URL_, KEY);
 const PASS = process.env.STATS_PASSWORD || '';
 
 async function allEvents() {
@@ -25,14 +23,11 @@ async function allEvents() {
 const day = iso => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }); // YYYY-MM-DD
 
 async function topScores() {
-  const { data, error } = await supabase
-    .from('scores')
-    .select('score, initials')
-    .order('score', { ascending: false })
-    .limit(20);
-
-  if (error) throw error;
-  return data;
+  const r = await fetch(`${URL_}/rest/v1/scores?select=score,initials&order=score.desc&limit=20`, {
+    headers: { apikey: KEY, Authorization: `Bearer ${KEY}` }
+  });
+  if (!r.ok) throw new Error(`scores ${r.status}: ${await r.text()}`);
+  return r.json();
 }
 
 module.exports = async function handler(req, res) {
